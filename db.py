@@ -84,7 +84,7 @@ class Database:
     def get_user_email(self, email):
         return self._fetch_one(
             """
-                SELECT id, nickname, email, role, created_at
+                SELECT id, nickname, email, password_hash, role, created_at
                 FROM users
                 WHERE LOWER(email) = %s
             """,
@@ -190,7 +190,7 @@ class Database:
         )
         return changed > 0
 
-    #vtnjls lkz hfmjns c реакции. связь 1 к 1
+    #функция для работы c реакции. связь 1 к 1
     def get_user_reaction(self, user_id, video_id):
         reaction = self._fetch_one(
             """
