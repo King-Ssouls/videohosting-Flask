@@ -1,5 +1,1 @@
-psycopg
-email-validator
-Flask
-Flask-WTF
-python-dotenv
+Flask>=3.0,<4

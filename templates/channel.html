@@ -1,0 +1,6 @@
+{% extends 'base.html' %}
+{% block title %}{{ channel_user.nickname }}{% endblock %}
+{% block content %}
+  <h1>Канал: {{ channel_user.nickname }}</h1>
+  {% include 'includes/video_cards.html' %}
+{% endblock %}

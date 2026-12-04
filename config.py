@@ -1,20 +1,11 @@
 import os
 from pathlib import Path
-from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent
 
-load_dotenv(BASE_DIR / ".env")
 
 class Config:
-    SECRET_KEY = os.environ['SECRET_KEY']
-
-    UPLOAD_FOLDER = BASE_DIR / "media" / "videos"
-
-    DB_PAREMS = {
-        "host" : os.getenv("DB_HOST", "127.0.0.1"),
-        "port" : int(os.getenv("DB_PORT", "5432")),
-        "database_name": os.getenv("DB_NAME"),
-        "databse_user": os.getenv("DB_USER"),
-        "database_password": os.getenv("DB_PASSWOR"),
-    }
+    SECRET_KEY = os.getenv("SECRET_KEY", "frame-local-development-key-change-me")
+    DATABASE = Path(os.getenv("DATABASE_PATH", str(BASE_DIR / "frame.sqlite3")))
+    UPLOAD_FOLDER = Path(os.getenv("UPLOAD_FOLDER", str(BASE_DIR / "media" / "videos")))
+    MAX_CONTENT_LENGTH = 100 * 1024 * 1024

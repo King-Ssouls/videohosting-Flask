@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block title %}Загрузка{% endblock %}
+{% block content %}
+  <h1>Загрузить видео</h1>
+  <form method="post" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Название <input name="title" value="{{ form_data.title }}" maxlength="200" required></label>
+    {% if errors.title %}<p>{{ errors.title }}</p>{% endif %}
+    <label>Описание <textarea name="description" maxlength="2000">{{ form_data.description }}</textarea></label>
+    {% if errors.description %}<p>{{ errors.description }}</p>{% endif %}
+    <label>Категория
+      <select name="category_id" required>
+        <option value="">Выберите категорию</option>
+        {% for category in categories %}
+          <option value="{{ category.id }}" {% if form_data.category_id == category.id|string %}selected{% endif %}>{{ category.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% if errors.category_id %}<p>{{ errors.category_id }}</p>{% endif %}
+    <label>Видеофайл (MP4, WebM, OGG; до 100 МБ) <input name="video" type="file" accept=".mp4,.webm,.ogg" required></label>
+    {% if errors.video %}<p>{{ errors.video }}</p>{% endif %}
+    <button type="submit">Загрузить</button>
+  </form>
+{% endblock %}
