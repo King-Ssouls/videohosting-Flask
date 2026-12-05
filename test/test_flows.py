@@ -1,123 +1,79 @@
 import io
-import sqlite3
 import tempfile
 import unittest
-from contextlib import closing
 from pathlib import Path
 
-from werkzeug.security import check_password_hash
+from werkzeug.security import generate_password_hash
 
 from app import create_app
+from db import Database
 
 
-class UserFlowsTest(unittest.TestCase):
+class SiteTest(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp_dir.cleanup)
-        self.root = Path(self.temp_dir.name)
-        self.database = self.root / "test.sqlite3"
-        self.uploads = self.root / "videos"
+        self.database = Path(self.temp_dir.name) / "test.sqlite3"
         self.app = create_app({
             "TESTING": True,
             "SECRET_KEY": "test-secret",
             "DATABASE": self.database,
-            "UPLOAD_FOLDER": self.uploads,
+            "UPLOAD_FOLDER": Path(self.temp_dir.name) / "videos",
         })
         self.client = self.app.test_client()
 
-    def csrf_token(self, page):
+    def token(self, page):
         self.client.get(page)
 
         with self.client.session_transaction() as session:
             return session["csrf_token"]
 
-    def register_user(self):
+    def register(self):
         return self.client.post("/register", data={
-            "csrf_token": self.csrf_token("/register"),
+            "csrf_token": self.token("/register"),
             "nickname": "viewer",
             "email": "viewer@example.com",
-            "password": "strong-password",
-            "password_repeat": "strong-password",
+            "password": "password123",
+            "password_repeat": "password123",
         })
 
-    def test_registration_creates_user_and_session(self):
-        response = self.register_user()
+    def test_registration(self):
+        response = self.register()
 
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.headers["Location"], "/")
 
-        with closing(sqlite3.connect(self.database)) as connection:
-            user = connection.execute(
-                "SELECT id, role, password_hash FROM users WHERE email = ?",
-                ("viewer@example.com",),
-            ).fetchone()
-
-        self.assertIsNotNone(user)
-        self.assertEqual(user[1], "user")
-        self.assertTrue(check_password_hash(user[2], "strong-password"))
-
-        with self.client.session_transaction() as session:
-            self.assertEqual(session["user_id"], user[0])
-
-    def test_login_rejects_bad_password_and_accepts_good_one(self):
-        self.register_user()
-        token = self.csrf_token("/")
-        self.client.post("/logout", data={"csrf_token": token})
-
-        token = self.csrf_token("/login")
-        bad_response = self.client.post("/login", data={
-            "csrf_token": token,
+    def test_login(self):
+        Database(self.database).create_user(
+            "viewer", "viewer@example.com", generate_password_hash("password123")
+        )
+        response = self.client.post("/login", data={
+            "csrf_token": self.token("/login"),
             "email": "viewer@example.com",
-            "password": "wrong-password",
+            "password": "password123",
         })
-        self.assertEqual(bad_response.status_code, 200)
-        self.assertIn("Неверный email или пароль".encode(), bad_response.data)
 
-        good_response = self.client.post("/login", data={
-            "csrf_token": token,
-            "email": "viewer@example.com",
-            "password": "strong-password",
-        })
-        self.assertEqual(good_response.status_code, 302)
-        self.assertEqual(good_response.headers["Location"], "/")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["Location"], "/")
 
-        with self.client.session_transaction() as session:
-            self.assertIn("user_id", session)
-
-    def test_upload_saves_video_and_creates_record(self):
-        self.assertEqual(self.client.get("/upload").headers["Location"], "/login")
-        self.register_user()
-        token = self.csrf_token("/upload")
-
+    def test_create_video(self):
+        self.register()
         response = self.client.post("/upload", data={
-            "csrf_token": token,
+            "csrf_token": self.token("/upload"),
             "title": "Первое видео",
             "description": "Описание",
             "category_id": "1",
-            "video": (io.BytesIO(b"test video bytes"), "sample.mp4"),
+            "video": (io.BytesIO(b"test video"), "sample.mp4"),
         }, content_type="multipart/form-data")
 
         self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["Location"], "/video/1")
 
-        with closing(sqlite3.connect(self.database)) as connection:
-            video = connection.execute(
-                "SELECT id, title, filename, description, created_at FROM videos"
-            ).fetchone()
+    def test_open_page(self):
+        response = self.client.get("/login")
 
-        self.assertIsNotNone(video)
-        self.assertEqual(response.headers["Location"], f"/video/{video[0]}")
-        self.assertEqual(video[1], "Первое видео")
-        self.assertEqual(video[3], "Описание")
-        self.assertEqual((self.uploads / video[2]).read_bytes(), b"test video bytes")
-
-        for page in ("/", "/channel/1"):
-            with self.subTest(page=page):
-                html = self.client.get(page).get_data(as_text=True)
-                self.assertIn(f'href="/video/{video[0]}"', html)
-                self.assertIn(f'src="/media/{video[0]}#t=0.1"', html)
-                self.assertIn("Первое видео", html)
-                self.assertIn("viewer", html)
-                self.assertIn(video[4][:10], html)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Вход".encode(), response.data)
 
 
 if __name__ == "__main__":

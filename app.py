@@ -2,13 +2,13 @@ import hmac
 import secrets
 import sqlite3
 
-from flask import Flask, abort, flash, g, redirect, render_template, request, send_from_directory, session, url_for
+from flask import Flask, abort, g, redirect, render_template, request, send_from_directory, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from config import Config
 from create_admin import CreateAdmin
 from db import Database
-from permissions import login_required, admin_required
+from permissions import login_required, admin_required, can_view_video
 from uploads import Upload
 from validators import Validator
 
@@ -91,7 +91,6 @@ def create_app(test_config=None):
             else:
                 session.clear()
                 session["user_id"] = user["id"]
-                flash("Вы вошли в аккаунт")
                 return redirect(url_for("index"))
 
         return render_template("login.html", error=error, email=email)
@@ -147,15 +146,63 @@ def create_app(test_config=None):
     @app.get("/my-videos")
     @login_required
     def my_videos():
-        return render_template("my_videos.html", videos=db.get_user_videos(g.user["id"]))
+        return render_template(
+            "my_videos.html",
+            videos=db.get_user_videos(g.user["id"], viewer_id=g.user["id"]),
+        )
 
     @app.get("/video/<int:video_id>")
     def video(video_id):
         item = db.get_video_id(video_id)
-        if item is None:
+        if item is None or not can_view_video(item, g.user):
             abort(404)
 
-        return render_template("video.html", video=item)
+        return render_video_page(item)
+
+    def render_video_page(item, comment_error=None, draft_comment=""):
+        current_reaction = db.get_user_reaction(item["id"], g.user["id"]) if g.user else None
+
+        return render_template(
+            "video.html",
+            video=item,
+            comments=db.get_video_comments(item["id"]),
+            reaction_counts=db.get_reaction_counts(item["id"]),
+            current_reaction=current_reaction,
+            comment_error=comment_error,
+            draft_comment=draft_comment,
+        )
+
+    @app.post("/video/<int:video_id>/comments")
+    @login_required
+    def add_comment(video_id):
+        item = db.get_video_id(video_id)
+        if item is None or not can_view_video(item, g.user):
+            abort(404)
+
+        body = request.form.get("comment", "").strip()
+
+        if not body or len(body) > 500:
+            return render_video_page(item, "Введите комментарий до 500 символов", body), 400
+
+        db.create_comment(video_id, g.user["id"], body)
+
+        return redirect(url_for("video", video_id=video_id) + "#comments")
+
+    @app.post("/video/<int:video_id>/reaction")
+    @login_required
+    def react_to_video(video_id):
+        item = db.get_video_id(video_id)
+        if item is None or not can_view_video(item, g.user):
+            abort(404)
+
+        reaction = request.form.get("reaction")
+
+        if reaction not in {"like", "dislike"}:
+            abort(400)
+
+        db.toggle_reaction(video_id, g.user["id"], reaction)
+
+        return redirect(url_for("video", video_id=video_id) + "#reactions")
 
     @app.get("/channel/<int:user_id>")
     def channel(user_id):
@@ -169,7 +216,11 @@ def create_app(test_config=None):
         return render_template(
             "channel.html",
             channel_user=user,
-            videos=db.get_user_videos(user_id),
+            videos=db.get_user_videos(
+                user_id,
+                viewer_id=g.user["id"] if g.user else None,
+                is_admin=g.user is not None and g.user["role"] == "admin",
+            ),
             is_own_channel=is_own_channel,
             page_title=page_title,
         )
@@ -177,7 +228,7 @@ def create_app(test_config=None):
     @app.get("/media/<int:video_id>")
     def media(video_id):
         item = db.get_video_id(video_id)
-        if item is None:
+        if item is None or not can_view_video(item, g.user):
             abort(404)
 
         return send_from_directory(app.config["UPLOAD_FOLDER"], item["filename"])
@@ -186,6 +237,19 @@ def create_app(test_config=None):
     @admin_required
     def admin():
         return render_template("admin.html", videos=db.get_admin_videos())
+
+    @app.post("/admin/videos/<int:video_id>/status")
+    @admin_required
+    def set_video_status(video_id):
+        status = request.form.get("status")
+
+        if status not in {"unrestricted", "violation", "banned"}:
+            abort(400)
+
+        if not db.set_video_status(video_id, status):
+            abort(404)
+
+        return redirect(url_for("admin"))
 
     @app.cli.command("create-admin")
     def create_admin_command():

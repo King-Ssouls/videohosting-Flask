@@ -26,3 +26,16 @@ def admin_required(view):
         return view(*args, **kwargs)
 
     return wrapped
+
+
+def can_view_video(video, user):
+    if video["moderation_status"] == "unrestricted":
+        return True
+
+    if user is None:
+        return False
+
+    if user["role"] == "admin":
+        return True
+
+    return video["moderation_status"] == "violation" and video["user_id"] == user["id"]

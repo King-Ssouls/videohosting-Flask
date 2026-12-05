@@ -19,6 +19,10 @@
                         <a class="video-author" href="{{ url_for('channel', user_id=item.user_id) }}">{{ item.author_name }}</a>
                         <time class="video-date" datetime="{{ item.created_at[:10] }}">{{ item.created_at[:10] }}</time>
                     </p>
+
+                    {% if item.moderation_status == 'violation' and g.user and g.user.id == item.user_id %}
+                        <p class="video-status">Нарушение</p>
+                    {% endif %}
                 </div>
             </article>
         {% endfor %}

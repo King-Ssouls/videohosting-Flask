@@ -12,5 +12,64 @@
         {% if video.description %}
             <p class="watch-description">{{ video.description }}</p>
         {% endif %}
+
+        <div id="reactions" class="reactions" aria-label="Оценки видео">
+            {% if g.user %}
+                <form action="{{ url_for('react_to_video', video_id=video.id) }}" method="post">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="reaction" value="like">
+                    <button class="reaction-button reaction-like" type="submit" aria-label="Нравится" aria-pressed="{{ (current_reaction == 'like') | string | lower }}">
+                        <img src="{{ url_for('static', filename='image/free-icon-thumb-up-like.png') }}" alt="">
+                        <span>{{ reaction_counts.like }}</span>
+                    </button>
+                </form>
+                <form action="{{ url_for('react_to_video', video_id=video.id) }}" method="post">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="reaction" value="dislike">
+                    <button class="reaction-button reaction-dislike" type="submit" aria-label="Не нравится" aria-pressed="{{ (current_reaction == 'dislike') | string | lower }}">
+                        <img src="{{ url_for('static', filename='image/free-icon-thumb-down.png') }}" alt="">
+                        <span>{{ reaction_counts.dislike }}</span>
+                    </button>
+                </form>
+            {% else %}
+                <a class="reaction-button" href="{{ url_for('login') }}" aria-label="Войти, чтобы поставить лайк">
+                    <img src="{{ url_for('static', filename='image/free-icon-thumb-up-like.png') }}" alt="">
+                    <span>{{ reaction_counts.like }}</span>
+                </a>
+                <a class="reaction-button" href="{{ url_for('login') }}" aria-label="Войти, чтобы поставить дизлайк">
+                    <img src="{{ url_for('static', filename='image/free-icon-thumb-down.png') }}" alt="">
+                    <span>{{ reaction_counts.dislike }}</span>
+                </a>
+            {% endif %}
+        </div>
+
+        <section id="comments" class="comments-section">
+            <h2>Комментарии ({{ comments|length }})</h2>
+
+            {% if g.user %}
+                <form class="comment-form" action="{{ url_for('add_comment', video_id=video.id) }}" method="post">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <label for="comment">Ваш комментарий</label>
+                    <textarea id="comment" name="comment" maxlength="500" rows="3" required>{{ draft_comment }}</textarea>
+
+                    {% if comment_error %}
+                        <p class="field-error" role="alert">{{ comment_error }}</p>
+                    {% endif %}
+
+                    <button class="primary-button" type="submit">Отправить</button>
+                </form>
+            {% else %}
+                <p class="comments-hint"><a href="{{ url_for('login') }}">Войдите</a>, чтобы оставить комментарий.</p>
+            {% endif %}
+
+            {% for comment in comments %}
+                <article class="comment-item">
+                    <a class="comment-author" href="{{ url_for('channel', user_id=comment.user_id) }}">{{ comment.nickname }}</a>
+                    <p>{{ comment.body }}</p>
+                </article>
+            {% else %}
+                <p class="comments-hint">Комментариев пока нет.</p>
+            {% endfor %}
+        </section>
     </div>
 {% endblock %}

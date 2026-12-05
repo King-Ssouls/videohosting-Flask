@@ -2,6 +2,42 @@
 {% block title %}Админка{% endblock %}
 {% block content %}
     <h1 class="page-title">Админка</h1>
-    <p class="page-intro">Вы вошли как администратор. Загруженные видео:</p>
-    {% include 'includes/video_cards.html' %}
+    <p class="page-intro">Управление доступом к видео</p>
+
+    {% if videos %}
+        <div class="moderation-list">
+            {% for item in videos %}
+                <article class="moderation-item">
+                    <div>
+                        <h2><a href="{{ url_for('video', video_id=item.id) }}">{{ item.title }}</a></h2>
+                        <p>Канал: <a href="{{ url_for('channel', user_id=item.user_id) }}">{{ item.author_name }}</a></p>
+                    </div>
+                    <form action="{{ url_for('set_video_status', video_id=item.id) }}" method="post">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <label for="status-{{ item.id }}">Доступ</label>
+                        <select id="status-{{ item.id }}" name="status">
+                            <option value="unrestricted"
+                                {% if item.moderation_status == 'unrestricted' %}
+                                    selected
+                                {% endif %}
+                            >Без ограничений</option>
+                            <option value="violation"
+                                {% if item.moderation_status == 'violation' %}
+                                    selected
+                                {% endif %}
+                            >Нарушение</option>
+                            <option value="banned"
+                                {% if item.moderation_status == 'banned' %}
+                                    selected
+                                {% endif %}
+                            >Бан</option>
+                        </select>
+                        <button class="nav-button" type="submit">Сохранить</button>
+                    </form>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="empty-state">Пока нет видео.</p>
+    {% endif %}
 {% endblock %}
