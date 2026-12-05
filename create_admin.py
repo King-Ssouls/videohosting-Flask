@@ -13,6 +13,7 @@ class CreateAdmin:
             "nickname": nickname, "email": email,
             "password": password, "password_repeat": password,
         })
+
         if errors:
             raise ValueError(" ".join(errors.values()))
 

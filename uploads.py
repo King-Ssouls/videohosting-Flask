@@ -20,6 +20,7 @@ class Upload:
 
     def save(self, file):
         name = f"{uuid4().hex}{Path(file.filename).suffix.lower()}"
+
         file.save(self.folder / name)
         return name
 

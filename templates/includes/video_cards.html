@@ -1,13 +1,28 @@
 {% if videos %}
-  <div>
-    {% for item in videos %}
-      <article>
-        <a href="{{ url_for('video', video_id=item.id) }}"><strong>{{ item.title }}</strong></a>
-        <p><a href="{{ url_for('channel', user_id=item.user_id) }}">{{ item.author_name }}</a> · {{ item.category_name }}</p>
-        <small>{{ item.created_at }}</small>
-      </article>
-    {% endfor %}
-  </div>
+    <div class="video-grid">
+        {% for item in videos %}
+            <article class="video-card">
+                <a class="video-card-link" href="{{ url_for('video', video_id=item.id) }}" aria-label="Смотреть {{ item.title }}"></a>
+                <div class="video-thumbnail">
+                    <video
+                        src="{{ url_for('media', video_id=item.id) }}#t=0.1"
+                        preload="metadata"
+                        muted
+                        playsinline
+                        aria-hidden="true"
+                        tabindex="-1"
+                    ></video>
+                </div>
+                <div class="video-card-info">
+                    <h2 class="video-card-title">{{ item.title }}</h2>
+                    <p class="video-meta">
+                        <a class="video-author" href="{{ url_for('channel', user_id=item.user_id) }}">{{ item.author_name }}</a>
+                        <time class="video-date" datetime="{{ item.created_at[:10] }}">{{ item.created_at[:10] }}</time>
+                    </p>
+                </div>
+            </article>
+        {% endfor %}
+    </div>
 {% else %}
-  <p>Пока нет видео.</p>
+    <p class="empty-state">Пока нет видео.</p>
 {% endif %}

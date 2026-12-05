@@ -14,6 +14,7 @@ class Validator:
         repeat = form.get("password_repeat", "")
         data = {"nickname": nickname, "email": email, "password": password}
         errors = {}
+
         if not nickname or len(nickname) > 50:
             errors["nickname"] = "Введите никнейм до 50 символов"
         elif self.db.get_user_nickname(nickname):

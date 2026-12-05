@@ -16,6 +16,7 @@ from validators import Validator
 def create_app(test_config=None):
     app = Flask(__name__)
     app.config.from_object(Config)
+
     if test_config:
         app.config.update(test_config)
 
@@ -57,6 +58,7 @@ def create_app(test_config=None):
             return redirect(url_for("index"))
 
         errors, form_data = {}, {"nickname": "", "email": ""}
+
         if request.method == "POST":
             data, errors = validator.validate_registration(request.form)
             form_data = {"nickname": data["nickname"], "email": data["email"]}
@@ -68,7 +70,6 @@ def create_app(test_config=None):
                 else:
                     session.clear()
                     session["user_id"] = user_id
-                    flash("Аккаунт создан")
                     return redirect(url_for("index"))
 
         return render_template("register.html", errors=errors, form_data=form_data)
@@ -80,6 +81,7 @@ def create_app(test_config=None):
 
         error = None
         email = ""
+
         if request.method == "POST":
             email = request.form.get("email", "").strip().lower()
             password = request.form.get("password", "")
@@ -106,6 +108,7 @@ def create_app(test_config=None):
         categories = db.get_categories()
         errors = {}
         form_data = {"title": "", "description": "", "category_id": ""}
+
         if request.method == "POST":
             form_data = {key: request.form.get(key, "").strip() for key in form_data}
             title = form_data["title"]
@@ -137,7 +140,6 @@ def create_app(test_config=None):
                     uploader.delete(filename)
                     raise
 
-                flash("Видео загружено")
                 return redirect(url_for("video", video_id=video_id))
 
         return render_template("upload.html", categories=categories, errors=errors, form_data=form_data)
@@ -161,7 +163,16 @@ def create_app(test_config=None):
         if user is None:
             abort(404)
 
-        return render_template("channel.html", channel_user=user, videos=db.get_user_videos(user_id))
+        is_own_channel = g.user is not None and g.user["id"] == user_id
+        page_title = "Мои видео" if is_own_channel else f"Канал {user['nickname']}"
+
+        return render_template(
+            "channel.html",
+            channel_user=user,
+            videos=db.get_user_videos(user_id),
+            is_own_channel=is_own_channel,
+            page_title=page_title,
+        )
 
     @app.get("/media/<int:video_id>")
     def media(video_id):
@@ -179,31 +190,22 @@ def create_app(test_config=None):
     @app.cli.command("create-admin")
     def create_admin_command():
         import click
+
         nickname = click.prompt("Никнейм")
         email = click.prompt("Email")
         password = click.prompt("Пароль", hide_input=True, confirmation_prompt=True)
+
         try:
             CreateAdmin(db, validator).create(nickname, email, password)
-        except ValueError as exc:
-            raise click.ClickException(str(exc)) from exc
+        except ValueError as error:
+            click.echo(f"Ошибка: {error}", err=True)
+            raise SystemExit(1)
 
         click.echo("Администратор создан")
 
     @app.errorhandler(413)
     def too_large(_error):
         return "Файл слишком большой (максимум 100 МБ)", 413
-
-    @app.errorhandler(403)
-    def forbidden(_error):
-        return render_template("errors/403.html"), 403
-
-    @app.errorhandler(404)
-    def not_found(_error):
-        return render_template("errors/404.html"), 404
-
-    @app.errorhandler(500)
-    def server_error(_error):
-        return render_template("errors/500.html"), 500
 
     return app
 

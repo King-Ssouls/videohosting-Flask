@@ -1,6 +1,11 @@
 {% extends 'base.html' %}
-{% block title %}{{ channel_user.nickname }}{% endblock %}
+{% block title %}{{ page_title }}{% endblock %}
 {% block content %}
-  <h1>Канал: {{ channel_user.nickname }}</h1>
-  {% include 'includes/video_cards.html' %}
+    {% if is_own_channel %}
+        <h1 class="page-title">Мои видео</h1>
+    {% else %}
+        <h1 class="page-title">Канал: {{ channel_user.nickname }}</h1>
+    {% endif %}
+
+    {% include 'includes/video_cards.html' %}
 {% endblock %}
