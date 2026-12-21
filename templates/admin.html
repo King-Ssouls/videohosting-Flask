@@ -9,8 +9,12 @@
             {% for item in videos %}
                 <article class="moderation-item">
                     <div>
-                        <h2><a href="{{ url_for('video', video_id=item.id) }}">{{ item.title }}</a></h2>
-                        <p>Канал: <a href="{{ url_for('channel', user_id=item.user_id) }}">{{ item.author_name }}</a></p>
+                        <h2>
+                            <a href="{{ url_for('video', video_id=item.id) }}">{{ item.title }}</a>
+                        </h2>
+                        <p>
+                            Канал: <a href="{{ url_for('channel', user_id=item.user_id) }}">{{ item.author_name }}</a>
+                        </p>
                     </div>
                     <form action="{{ url_for('set_video_status', video_id=item.id) }}" method="post">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

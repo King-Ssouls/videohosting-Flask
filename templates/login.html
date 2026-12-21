@@ -11,13 +11,23 @@
             {% endif %}
 
             <label for="email">Email</label>
-            <input id="email" name="email" type="email" value="{{ email }}" required>
+            <input id="email"
+                    name="email"
+                    type="email"
+                    value="{{ email }}"
+                    required>
 
             <label for="password">Пароль</label>
-            <input id="password" name="password" type="password" required>
+            <input id="password"
+                    name="password"
+                    type="password"
+                    required>
 
             <button class="primary-button" type="submit">Войти</button>
         </form>
-        <p class="auth-switch">Нет аккаунта? <a href="{{ url_for('register') }}">Зарегистрироваться</a></p>
+        <p class="auth-switch">
+            Нет аккаунта?
+            <a href="{{ url_for('register') }}">Зарегистрироваться</a>
+        </p>
     </section>
 {% endblock %}

@@ -3,7 +3,7 @@ from uuid import uuid4
 
 
 class Upload:
-    EXTENSIONS = {".mp4", ".webm", ".ogg"}
+    EXTENSIONS = {".mp4"}
 
     def __init__(self, folder):
         self.folder = Path(folder)
@@ -14,7 +14,7 @@ class Upload:
             return "Выберите видеофайл"
 
         if Path(file.filename).suffix.lower() not in self.EXTENSIONS:
-            return "Поддерживаются MP4, WebM и OGG"
+            return "Поддерживается только MP4"
 
         return None
 

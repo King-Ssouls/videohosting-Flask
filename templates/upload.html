@@ -7,21 +7,29 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
             <label for="title">Название</label>
-            <input id="title" name="title" value="{{ form_data.title }}" maxlength="200" required>
+            <input id="title"
+                    name="title"
+                    value="{{ form_data.title }}"
+                    maxlength="200"
+                    required>
 
             {% if errors.title %}
                 <p class="field-error">{{ errors.title }}</p>
             {% endif %}
 
             <label for="description">Описание</label>
-            <textarea id="description" name="description" maxlength="2000">{{ form_data.description }}</textarea>
+            <textarea id="description"
+                    name="description"
+                    maxlength="2000">{{ form_data.description }}</textarea>
 
             {% if errors.description %}
                 <p class="field-error">{{ errors.description }}</p>
             {% endif %}
 
             <label for="category">Категория</label>
-            <select id="category" name="category_id" required>
+            <select id="category"
+                    name="category_id"
+                    required>
                 <option value="">Выберите категорию</option>
 
                 {% for category in categories %}
@@ -37,8 +45,12 @@
                 <p class="field-error">{{ errors.category_id }}</p>
             {% endif %}
 
-            <label for="video">Видеофайл (MP4, WebM, OGG; до 100 МБ)</label>
-            <input id="video" name="video" type="file" accept=".mp4,.webm,.ogg" required>
+            <label for="video">Видеофайл (MP4 до 100 МБ)</label>
+            <input id="video"
+                    name="video"
+                    type="file"
+                    accept=".mp4"
+                    required>
 
             {% if errors.video %}
                 <p class="field-error">{{ errors.video }}</p>

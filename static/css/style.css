@@ -313,7 +313,7 @@ button, input, select, textarea {
     justify-content: center;
     gap: 8px;
     min-width: 70px;
-    min-height: 38px;
+    min-height: 44px;
     padding: 7px 12px;
     border: 1px solid #ddd;
     border-radius: 15px;
@@ -364,9 +364,9 @@ button, input, select, textarea {
     resize: vertical;
 }
 .comment-form textarea:focus {
-    outline: none;
-    border-color: #ccc;
-    box-shadow: none;
+    outline: 2px solid #3077d8;
+    outline-offset: 1px;
+    border-color: #3077d8;
 }
 .comment-form .primary-button {
     margin-top: 0;

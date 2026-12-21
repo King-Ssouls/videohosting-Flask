@@ -12,7 +12,9 @@
                     <a href="{{ url_for('admin') }}">Админка</a>
                 {% endif %}
 
-                <a class="account-name" href="{{ url_for('channel', user_id=g.user.id) }}">{{ g.user.nickname }}</a>
+                <a class="account-name" href="{{ url_for('channel', user_id=g.user.id) }}">
+                    {{ g.user.nickname }}
+                </a>
                 <form action="{{ url_for('logout') }}" method="post">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button class="nav-button" type="submit">Выйти</button>

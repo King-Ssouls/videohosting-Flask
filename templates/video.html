@@ -2,10 +2,16 @@
 {% block title %}{{ video.title }}{% endblock %}
 {% block content %}
     <div class="watch-layout">
-        <video class="watch-player" controls preload="metadata" src="{{ url_for('media', video_id=video.id) }}">Ваш браузер не поддерживает воспроизведение видео.</video>
+        <video class="watch-player"
+                controls preload="metadata"
+                src="{{ url_for('media', video_id=video.id) }}">
+                Ваш браузер не поддерживает воспроизведение видео
+        </video>
         <h1 class="watch-title">{{ video.title }}</h1>
         <p class="watch-meta">
-            Автор: <a href="{{ url_for('channel', user_id=video.user_id) }}">{{ video.author_name }}</a>
+            Автор: <a href="{{ url_for('channel', user_id=video.user_id) }}">
+                {{ video.author_name }}
+            </a>
         </p>
         <p class="watch-meta">Категория: {{ video.category_name }}</p>
 
@@ -18,7 +24,11 @@
                 <form action="{{ url_for('react_to_video', video_id=video.id) }}" method="post">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="reaction" value="like">
-                    <button class="reaction-button reaction-like" type="submit" aria-label="Нравится" aria-pressed="{{ (current_reaction == 'like') | string | lower }}">
+
+                    <button class="reaction-button reaction-like"
+                            type="submit"
+                            aria-label="Нравится"
+                            aria-pressed="{{ (current_reaction == 'like') | string | lower }}">
                         <img src="{{ url_for('static', filename='image/free-icon-thumb-up-like.png') }}" alt="">
                         <span>{{ reaction_counts.like }}</span>
                     </button>
@@ -26,7 +36,11 @@
                 <form action="{{ url_for('react_to_video', video_id=video.id) }}" method="post">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="reaction" value="dislike">
-                    <button class="reaction-button reaction-dislike" type="submit" aria-label="Не нравится" aria-pressed="{{ (current_reaction == 'dislike') | string | lower }}">
+                
+                    <button class="reaction-button reaction-dislike"
+                            type="submit"
+                            aria-label="Не нравится"
+                            aria-pressed="{{ (current_reaction == 'dislike') | string | lower }}">
                         <img src="{{ url_for('static', filename='image/free-icon-thumb-down.png') }}" alt="">
                         <span>{{ reaction_counts.dislike }}</span>
                     </button>
@@ -50,7 +64,13 @@
                 <form class="comment-form" action="{{ url_for('add_comment', video_id=video.id) }}" method="post">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <label for="comment">Ваш комментарий</label>
-                    <textarea id="comment" name="comment" maxlength="500" rows="3" required>{{ draft_comment }}</textarea>
+                    <textarea id="comment"
+                                name="comment"
+                                maxlength="500"
+                                rows="3"
+                                required>
+                        {{ draft_comment }}
+                    </textarea>
 
                     {% if comment_error %}
                         <p class="field-error" role="alert">{{ comment_error }}</p>
@@ -59,16 +79,21 @@
                     <button class="primary-button" type="submit">Отправить</button>
                 </form>
             {% else %}
-                <p class="comments-hint"><a href="{{ url_for('login') }}">Войдите</a>, чтобы оставить комментарий.</p>
+                <p class="comments-hint">
+                    <a href="{{ url_for('login') }}">Войдите</a>, чтобы оставить комментарий
+                </p>
             {% endif %}
 
             {% for comment in comments %}
                 <article class="comment-item">
-                    <a class="comment-author" href="{{ url_for('channel', user_id=comment.user_id) }}">{{ comment.nickname }}</a>
+                    <a class="comment-author" href="{{ url_for('channel', user_id=comment.user_id) }}">
+                        {{ comment.nickname }}
+                    </a>
                     <p>{{ comment.body }}</p>
                 </article>
+
             {% else %}
-                <p class="comments-hint">Комментариев пока нет.</p>
+                <p class="comments-hint">Комментариев пока нет</p>
             {% endfor %}
         </section>
     </div>
