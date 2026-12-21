@@ -1,14 +1,13 @@
 import hmac
 import secrets
 import sqlite3
-
 from flask import Flask, abort, g, redirect, render_template, request, send_from_directory, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from config import Config
 from create_admin import CreateAdmin
 from db import Database
-from permissions import login_required, admin_required, can_view_video
+from permissions import Permissions
 from uploads import Upload
 from validators import Validator
 
@@ -24,6 +23,7 @@ def create_app(test_config=None):
     db.init_db()
     validator = Validator(db)
     uploader = Upload(app.config["UPLOAD_FOLDER"])
+    permissions = Permissions(lambda: g.user)
 
     @app.before_request
     def load_user_and_check_csrf():
@@ -96,13 +96,13 @@ def create_app(test_config=None):
         return render_template("login.html", error=error, email=email)
 
     @app.post("/logout")
-    @login_required
+    @permissions.login_required
     def logout():
         session.clear()
         return redirect(url_for("index"))
 
     @app.route("/upload", methods=["GET", "POST"])
-    @login_required
+    @permissions.login_required
     def upload():
         categories = db.get_categories()
         errors = {}
@@ -144,7 +144,7 @@ def create_app(test_config=None):
         return render_template("upload.html", categories=categories, errors=errors, form_data=form_data)
 
     @app.get("/my-videos")
-    @login_required
+    @permissions.login_required
     def my_videos():
         return render_template(
             "my_videos.html",
@@ -154,7 +154,7 @@ def create_app(test_config=None):
     @app.get("/video/<int:video_id>")
     def video(video_id):
         item = db.get_video_id(video_id)
-        if item is None or not can_view_video(item, g.user):
+        if item is None or not permissions.can_view_video(item, g.user):
             abort(404)
 
         return render_video_page(item)
@@ -173,10 +173,10 @@ def create_app(test_config=None):
         )
 
     @app.post("/video/<int:video_id>/comments")
-    @login_required
+    @permissions.login_required
     def add_comment(video_id):
         item = db.get_video_id(video_id)
-        if item is None or not can_view_video(item, g.user):
+        if item is None or not permissions.can_view_video(item, g.user):
             abort(404)
 
         body = request.form.get("comment", "").strip()
@@ -189,10 +189,10 @@ def create_app(test_config=None):
         return redirect(url_for("video", video_id=video_id) + "#comments")
 
     @app.post("/video/<int:video_id>/reaction")
-    @login_required
+    @permissions.login_required
     def react_to_video(video_id):
         item = db.get_video_id(video_id)
-        if item is None or not can_view_video(item, g.user):
+        if item is None or not permissions.can_view_video(item, g.user):
             abort(404)
 
         reaction = request.form.get("reaction")
@@ -228,18 +228,18 @@ def create_app(test_config=None):
     @app.get("/media/<int:video_id>")
     def media(video_id):
         item = db.get_video_id(video_id)
-        if item is None or not can_view_video(item, g.user):
+        if item is None or not permissions.can_view_video(item, g.user):
             abort(404)
 
         return send_from_directory(app.config["UPLOAD_FOLDER"], item["filename"])
 
     @app.get("/admin")
-    @admin_required
+    @permissions.admin_required
     def admin():
         return render_template("admin.html", videos=db.get_admin_videos())
 
     @app.post("/admin/videos/<int:video_id>/status")
-    @admin_required
+    @permissions.admin_required
     def set_video_status(video_id):
         status = request.form.get("status")
 
