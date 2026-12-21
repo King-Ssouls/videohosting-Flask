@@ -2,9 +2,7 @@ import io
 import tempfile
 import unittest
 from pathlib import Path
-
 from werkzeug.security import generate_password_hash
-
 from app import create_app
 from db import Database
 

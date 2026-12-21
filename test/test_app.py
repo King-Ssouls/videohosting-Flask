@@ -1,3 +1,4 @@
+from io import BytesIO
 from unittest.mock import Mock
 from werkzeug.datastructures import FileStorage
 from validators import Validator
@@ -47,3 +48,26 @@ def test_duplicate_email():
     db.get_user_email.return_value = {"id": 1}
     data, errors = Validator(db).validate_registration(registration())
     assert "email" in errors
+
+def test_guest_cannot_view_flagged_video():
+    video = {"moderation_status": "violation", "user_id": 1}
+    assert not Permissions().can_view_video(video, None)
+
+
+def test_owner_can_view_flagged_video():
+    video = {"moderation_status": "violation", "user_id": 1}
+    user = {"id": 1, "role": "user"}
+    assert Permissions().can_view_video(video, user)
+
+
+def test_upload_rejects_wrong_extension(tmp_path):
+    file = FileStorage(filename="test_error.txt")
+    assert Upload(tmp_path).validate(file) is not None
+
+
+def test_upload_saves_video(tmp_path):
+    file = FileStorage(stream=BytesIO(b"test video"), filename="test.mp4")
+    upload = Upload(tmp_path)
+    assert upload.validate(file) is None
+    name = upload.save(file)
+    assert (tmp_path / name).read_bytes() == b"test video"
