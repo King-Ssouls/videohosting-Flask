@@ -19,7 +19,8 @@ CREATE TABLE IF NOT EXISTS videos (
     title TEXT NOT NULL,
     description TEXT NOT NULL DEFAULT '',
     filename TEXT NOT NULL UNIQUE,
-    moderation_status TEXT NOT NULL DEFAULT 'unrestricted' CHECK (moderation_status IN ('unrestricted', 'violation', 'banned')),
+    moderation_status TEXT NOT NULL DEFAULT 'unrestricted'
+    CHECK (moderation_status IN ('unrestricted', 'violation', 'banned')),
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -38,7 +39,12 @@ CREATE TABLE IF NOT EXISTS reactions (
     PRIMARY KEY (video_id, user_id)
 );
 
-CREATE INDEX IF NOT EXISTS comments_video_id_idx ON comments(video_id, created_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS comments_video_id_idx
+ON comments(video_id, created_at DESC, id DESC);
+
+CREATE INDEX IF NOT EXISTS videos_public_feed_idx
+ON videos(created_at DESC, id DESC)
+WHERE moderation_status = 'unrestricted';
 
 INSERT OR IGNORE INTO categories (name) VALUES
-    ('Образование'), ('Развлечения'), ('Игры'), ('Музыка'), ('Спорт'), ('Другое');
+    ('Образование'),  ('Развлечения'), ('Игры'), ('Музыка'), ('Спорт'), ('Другое');

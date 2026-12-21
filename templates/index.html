@@ -3,4 +3,14 @@
 {% block content %}
     <h1 class="page-title">Видео</h1>
     {% include 'includes/video_cards.html' %}
+    {% if total_pages > 1 %}
+        <nav class="pagination" aria-label="Страницы видео">
+            {% for page_number in range(1, total_pages + 1) %}
+                <a class="pagination-link" href="{{ url_for('index', page=page_number) }}"
+                    {% if page_number == page %} aria-current="page" {% endif %}>
+                    {{ page_number }}
+                </a>
+            {% endfor %}
+        </nav>
+    {% endif %}
 {% endblock %}

@@ -173,6 +173,35 @@ button, input, select, textarea {
     font-size: 13px;
 }
 
+.pagination {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 32px;
+}
+.pagination-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 8px 12px;
+    border: 1px solid #e8e8e8;
+    border-radius: 10px;
+    background: #fff;
+}
+.pagination-link[aria-current="page"] {
+    border-color: #f00;
+    background: #f00;
+    color: #fff;
+    font-weight: 700;
+}
+.pagination-link:focus-visible {
+    outline: 2px solid #3077d8;
+    outline-offset: 2px;
+}
+
 .form-panel {
     width: min(100%, 480px);
     margin: 20px auto;

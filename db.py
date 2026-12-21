@@ -27,9 +27,10 @@ class Database:
 
             if "moderation_status" not in columns:
                 connection.execute(
-                    """ALTER TABLE videos ADD COLUMN moderation_status TEXT NOT NULL
-                       DEFAULT 'unrestricted'
-                       CHECK (moderation_status IN ('unrestricted', 'violation', 'banned'))"""
+                    """ALTER TABLE videos 
+                        ADD COLUMN moderation_status TEXT NOT NULL
+                        DEFAULT 'unrestricted'
+                        CHECK (moderation_status IN ('unrestricted', 'violation', 'banned'))"""
                 )
 
     def _one(self, query, params=()):
@@ -57,7 +58,7 @@ class Database:
         return self._one(
             """SELECT id
                FROM users
-               WHERE nickname = ? COLLATE NOCASE""",
+               WHERE nickname = ?""",
             (nickname,),
         )
 
@@ -65,7 +66,7 @@ class Database:
         return self._one(
             """SELECT *
                FROM users
-               WHERE email = ? COLLATE NOCASE""",
+               WHERE email = ?""",
             (email,),
         )
 
@@ -93,9 +94,11 @@ class Database:
 
     def get_categories(self):
         return self._all(
-            """SELECT id, name
-               FROM categories
-               ORDER BY id"""
+            """
+                SELECT id, name
+                FROM categories
+                ORDER BY id
+            """
         )
 
     def get_category_id(self, category_id):
@@ -120,12 +123,19 @@ class Database:
         JOIN categories AS c ON c.id = v.category_id
     """
 
-    def get_latest_videos(self):
+    def count_public_videos(self):
+        return self._one(
+            "SELECT COUNT(*) AS total FROM videos WHERE moderation_status = 'unrestricted'"
+        )["total"]
+
+    def get_latest_videos(self, limit, offset):
         return self._all(
             self.VIDEO_QUERY + """
                 WHERE v.moderation_status = 'unrestricted'
                 ORDER BY v.created_at DESC, v.id DESC
-            """
+                LIMIT ? OFFSET ?
+            """,
+            (limit, offset),
         )
 
     def get_user_videos(self, user_id, viewer_id=None, is_admin=False):
@@ -150,6 +160,14 @@ class Database:
             self.VIDEO_QUERY + """
                 WHERE v.id = ?
             """,
+            (video_id,),
+        )
+
+    def get_media_video_id(self, video_id):
+        return self._one(
+            """SELECT filename, moderation_status, user_id
+               FROM videos
+               WHERE id = ?""",
             (video_id,),
         )
 

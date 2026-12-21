@@ -50,7 +50,18 @@ def create_app(test_config=None):
 
     @app.get("/")
     def index():
-        return render_template("index.html", videos=db.get_latest_videos())
+        page_size = 12
+        page = request.args.get("page", 1, type=int)
+        total_videos = db.count_public_videos()
+        total_pages = max(1, (total_videos + page_size - 1) // page_size)
+
+        if page < 1 or page > total_pages:
+            abort(404)
+
+        videos = db.get_latest_videos(page_size, (page - 1) * page_size)
+        return render_template(
+            "index.html", videos=videos, page=page, total_pages=total_pages
+        )
 
     @app.route("/register", methods=["GET", "POST"])
     def register():
@@ -227,7 +238,7 @@ def create_app(test_config=None):
 
     @app.get("/media/<int:video_id>")
     def media(video_id):
-        item = db.get_video_id(video_id)
+        item = db.get_media_video_id(video_id)
         if item is None or not permissions.can_view_video(item, g.user):
             abort(404)
 
