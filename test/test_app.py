@@ -60,14 +60,14 @@ def test_owner_can_view_flagged_video():
     assert Permissions().can_view_video(video, user)
 
 
-def test_upload_rejects_wrong_extension(tmp_path):
+def test_upload_rejects_wrong_extension():
     file = FileStorage(filename="test_error.txt")
-    assert Upload(tmp_path).validate(file) is not None
+    assert Validator(Mock()).validate_video_file(file) is not None
 
 
 def test_upload_saves_video(tmp_path):
     file = FileStorage(stream=BytesIO(b"test video"), filename="test.mp4")
     upload = Upload(tmp_path)
-    assert upload.validate(file) is None
+    assert Validator(Mock()).validate_video_file(file) is None
     name = upload.save(file)
     assert (tmp_path / name).read_bytes() == b"test video"

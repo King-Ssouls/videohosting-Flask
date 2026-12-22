@@ -63,7 +63,10 @@ def create_app(test_config=None):
 
             return session["csrf_token"]
 
-        return {"csrf_token": csrf_token, "css_version": css_file.stat().st_mtime_ns}
+        return {
+            "csrf_token": csrf_token,
+            "css_version": css_file.stat().st_mtime_ns
+        }
 
     @app.get("/")
     def index():
@@ -77,7 +80,10 @@ def create_app(test_config=None):
 
         videos = db.get_latest_videos(page_size, (page - 1) * page_size)
         return render_template(
-            "index.html", videos=videos, page=page, total_pages=total_pages
+            "index.html",
+            videos=videos,
+            page=page,
+            total_pages=total_pages
         )
 
     @app.route("/register", methods=["GET", "POST"])
@@ -89,7 +95,10 @@ def create_app(test_config=None):
 
         if request.method == "POST":
             data, errors = validator.validate_registration(request.form)
-            form_data = {"nickname": data["nickname"], "email": data["email"]}
+            form_data = {
+                "nickname": data["nickname"],
+                "email": data["email"]
+            }
             if not errors:
                 try:
                     user_id = db.create_user(data["nickname"], data["email"], generate_password_hash(data["password"]))
@@ -100,7 +109,10 @@ def create_app(test_config=None):
                     session["user_id"] = user_id
                     return redirect(url_for("index"))
 
-        return render_template("register.html", errors=errors, form_data=form_data)
+        return render_template("register.html",
+                               errors=errors,
+                               form_data=form_data
+                               )
 
     @app.route("/login", methods=["GET", "POST"])
     def login():
@@ -114,6 +126,7 @@ def create_app(test_config=None):
             email = request.form.get("email", "").strip().lower()
             password = request.form.get("password", "")
             user = db.get_user_email(email)
+
             if not user or not check_password_hash(user["password_hash"], password):
                 error = "Неверный email или пароль"
             else:
@@ -121,7 +134,10 @@ def create_app(test_config=None):
                 session["user_id"] = user["id"]
                 return redirect(url_for("index"))
 
-        return render_template("login.html", error=error, email=email)
+        return render_template("login.html",
+                               error=error,
+                               email=email
+                               )
 
     @app.post("/logout")
     @permissions.login_required
@@ -136,32 +152,23 @@ def create_app(test_config=None):
         form_data = {"title": "", "description": "", "category_id": ""}
 
         if request.method == "POST":
-            form_data = {key: request.form.get(key, "").strip() for key in form_data}
-            title = form_data["title"]
-            description = form_data["description"]
-            try:
-                category_id = int(form_data["category_id"])
-            except ValueError:
-                category_id = None
-
-            if not title or len(title) > 200:
-                errors["title"] = "Введите название до 200 символов"
-
-            if len(description) > 2000:
-                errors["description"] = "Описание не должно превышать 2000 символов"
-
-            if not category_id or not db.get_category_id(category_id):
-                errors["category_id"] = "Выберите категорию"
+            form_data, category_id, errors = validator.validate_video_form(request.form)
 
             video_file = request.files.get("video")
-            file_error = uploader.validate(video_file)
+            file_error = validator.validate_video_file(video_file)
             if file_error:
                 errors["video"] = file_error
 
             if not errors:
                 filename = uploader.save(video_file)
                 try:
-                    video_id = db.create_video(g.user["id"], category_id, title, filename, description)
+                    video_id = db.create_video(
+                        g.user["id"],
+                        category_id,
+                        form_data["title"],
+                        filename,
+                        form_data["description"]
+                    )
                 except Exception:
                     uploader.delete(filename)
                     raise
@@ -211,10 +218,9 @@ def create_app(test_config=None):
         if item is None or not permissions.can_view_video(item, g.user):
             abort(404)
 
-        body = request.form.get("comment", "").strip()
-
-        if not body or len(body) > 500:
-            return render_video_page(item, "Введите комментарий до 500 символов", body), 400
+        body, comment_error = validator.validate_comment(request.form)
+        if comment_error:
+            return render_video_page(item, comment_error, body), 400
 
         db.create_comment(video_id, g.user["id"], body)
 
@@ -227,9 +233,8 @@ def create_app(test_config=None):
         if item is None or not permissions.can_view_video(item, g.user):
             abort(404)
 
-        reaction = request.form.get("reaction")
-
-        if reaction not in {"like", "dislike"}:
+        reaction = validator.validate_reaction(request.form)
+        if reaction is None:
             abort(400)
 
         db.toggle_reaction(video_id, g.user["id"], reaction)
@@ -273,9 +278,8 @@ def create_app(test_config=None):
     @app.post("/admin/videos/<int:video_id>/status")
     @permissions.admin_required
     def set_video_status(video_id):
-        status = request.form.get("status")
-
-        if status not in {"unrestricted", "violation", "banned"}:
+        status = validator.validate_moderation_status(request.form)
+        if status is None:
             abort(400)
 
         if not db.set_video_status(video_id, status):

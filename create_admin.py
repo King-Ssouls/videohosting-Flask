@@ -10,8 +10,10 @@ class CreateAdmin:
 
     def create(self, nickname, email, password):
         data, errors = self.validator.validate_registration({
-            "nickname": nickname, "email": email,
-            "password": password, "password_repeat": password,
+            "nickname": nickname,
+            "email": email,
+            "password": password,
+            "password_repeat": password,
         })
 
         if errors:
