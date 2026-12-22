@@ -2,16 +2,38 @@ import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
+from flask import g, has_request_context
+
 
 class Database:
     def __init__(self, path):
         self.path = Path(path)
 
-    @contextmanager
-    def connect(self):
+    def init_app(self, app):
+        @app.teardown_request
+        def close_connection(error):
+            connection = g.pop("db_connection", None)
+            if connection is not None:
+                connection.close()
+
+    def open_connection(self):
         connection = sqlite3.connect(self.path)
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
+        return connection
+
+    @contextmanager
+    def connect(self):
+        if has_request_context():
+            connection = g.get("db_connection")
+            if connection is None:
+                connection = self.open_connection()
+                g.db_connection = connection
+            with connection:
+                yield connection
+            return
+
+        connection = self.open_connection()
         try:
             with connection:
                 yield connection
@@ -33,21 +55,21 @@ class Database:
                         CHECK (moderation_status IN ('unrestricted', 'violation', 'banned'))"""
                 )
 
-    def _one(self, query, params=()):
+    def fetch_one(self, query, params=()):
         with self.connect() as connection:
             row = connection.execute(query, params).fetchone()
             return dict(row) if row else None
 
-    def _all(self, query, params=()):
+    def fetch_all(self, query, params=()):
         with self.connect() as connection:
             return [dict(row) for row in connection.execute(query, params).fetchall()]
 
-    def _insert(self, query, params):
+    def insert_row(self, query, params):
         with self.connect() as connection:
             return connection.execute(query, params).lastrowid
 
     def get_user_id(self, user_id):
-        return self._one(
+        return self.fetch_one(
             """SELECT id, nickname, email, role
                FROM users
                WHERE id = ?""",
@@ -55,7 +77,7 @@ class Database:
         )
 
     def get_user_nickname(self, nickname):
-        return self._one(
+        return self.fetch_one(
             """SELECT id
                FROM users
                WHERE nickname = ?""",
@@ -63,7 +85,7 @@ class Database:
         )
 
     def get_user_email(self, email):
-        return self._one(
+        return self.fetch_one(
             """SELECT *
                FROM users
                WHERE email = ?""",
@@ -71,7 +93,7 @@ class Database:
         )
 
     def get_public_user(self, user_id):
-        return self._one(
+        return self.fetch_one(
             """SELECT id, nickname, created_at
                FROM users
                WHERE id = ?""",
@@ -79,21 +101,21 @@ class Database:
         )
 
     def create_user(self, nickname, email, password_hash):
-        return self._insert(
+        return self.insert_row(
             """INSERT INTO users (nickname, email, password_hash, role)
                VALUES (?, ?, ?, 'user')""",
             (nickname, email, password_hash),
         )
 
     def create_admin(self, nickname, email, password_hash):
-        return self._insert(
+        return self.insert_row(
             """INSERT INTO users (nickname, email, password_hash, role)
                VALUES (?, ?, ?, 'admin')""",
             (nickname, email, password_hash),
         )
 
     def get_categories(self):
-        return self._all(
+        return self.fetch_all(
             """
                 SELECT id, name
                 FROM categories
@@ -102,7 +124,7 @@ class Database:
         )
 
     def get_category_id(self, category_id):
-        return self._one(
+        return self.fetch_one(
             """SELECT id
                FROM categories
                WHERE id = ?""",
@@ -110,13 +132,20 @@ class Database:
         )
 
     def create_video(self, user_id, category_id, title, filename, description=""):
-        return self._insert(
+        return self.insert_row(
             """INSERT INTO videos (user_id, category_id, title, filename, description)
                VALUES (?, ?, ?, ?, ?)""",
             (user_id, category_id, title, filename, description),
         )
 
-    VIDEO_QUERY = """
+    VIDEO_CARD_QUERY = """
+        SELECT v.id, v.user_id, v.title, v.created_at, v.moderation_status,
+               u.nickname AS author_name
+        FROM videos AS v
+        JOIN users AS u ON u.id = v.user_id
+    """
+
+    VIDEO_DETAIL_QUERY = """
         SELECT v.*, u.nickname AS author_name, c.name AS category_name
         FROM videos AS v
         JOIN users AS u ON u.id = v.user_id
@@ -124,13 +153,13 @@ class Database:
     """
 
     def count_public_videos(self):
-        return self._one(
+        return self.fetch_one(
             "SELECT COUNT(*) AS total FROM videos WHERE moderation_status = 'unrestricted'"
         )["total"]
 
     def get_latest_videos(self, limit, offset):
-        return self._all(
-            self.VIDEO_QUERY + """
+        return self.fetch_all(
+            self.VIDEO_CARD_QUERY + """
                 WHERE v.moderation_status = 'unrestricted'
                 ORDER BY v.created_at DESC, v.id DESC
                 LIMIT ? OFFSET ?
@@ -146,8 +175,8 @@ class Database:
         else:
             visibility = "AND v.moderation_status = 'unrestricted'"
 
-        return self._all(
-            self.VIDEO_QUERY + f"""
+        return self.fetch_all(
+            self.VIDEO_CARD_QUERY + f"""
                 WHERE v.user_id = ?
                 {visibility}
                 ORDER BY v.created_at DESC, v.id DESC
@@ -156,15 +185,15 @@ class Database:
         )
 
     def get_video_id(self, video_id):
-        return self._one(
-            self.VIDEO_QUERY + """
+        return self.fetch_one(
+            self.VIDEO_DETAIL_QUERY + """
                 WHERE v.id = ?
             """,
             (video_id,),
         )
 
     def get_media_video_id(self, video_id):
-        return self._one(
+        return self.fetch_one(
             """SELECT filename, moderation_status, user_id
                FROM videos
                WHERE id = ?""",
@@ -172,7 +201,7 @@ class Database:
         )
 
     def get_video_comments(self, video_id):
-        return self._all(
+        return self.fetch_all(
             """SELECT c.id, c.body, c.created_at, u.id AS user_id, u.nickname
                FROM comments AS c
                JOIN users AS u ON u.id = c.user_id
@@ -182,13 +211,13 @@ class Database:
         )
 
     def create_comment(self, video_id, user_id, body):
-        return self._insert(
+        return self.insert_row(
             "INSERT INTO comments (video_id, user_id, body) VALUES (?, ?, ?)",
             (video_id, user_id, body),
         )
 
     def get_reaction_counts(self, video_id):
-        rows = self._all(
+        rows = self.fetch_all(
             """SELECT reaction, COUNT(*) AS total
                FROM reactions
                WHERE video_id = ?
@@ -203,7 +232,7 @@ class Database:
         return counts
 
     def get_user_reaction(self, video_id, user_id):
-        row = self._one(
+        row = self.fetch_one(
             "SELECT reaction FROM reactions WHERE video_id = ? AND user_id = ?",
             (video_id, user_id),
         )
@@ -232,8 +261,8 @@ class Database:
                 )
 
     def get_admin_videos(self):
-        return self._all(
-            self.VIDEO_QUERY + """
+        return self.fetch_all(
+            self.VIDEO_CARD_QUERY + """
                 ORDER BY v.created_at DESC, v.id DESC
             """
         )

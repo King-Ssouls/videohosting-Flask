@@ -1,6 +1,8 @@
 import hmac
 import secrets
 import sqlite3
+from pathlib import Path
+
 from flask import Flask, abort, g, redirect, render_template, request, send_from_directory, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -20,13 +22,28 @@ def create_app(test_config=None):
         app.config.update(test_config)
 
     db = Database(app.config["DATABASE"])
+    db.init_app(app)
     db.init_db()
     validator = Validator(db)
     uploader = Upload(app.config["UPLOAD_FOLDER"])
     permissions = Permissions(lambda: g.user)
+    css_file = Path(app.static_folder) / "css" / "style.css"
+
+    @app.after_request
+    def cache_css(response):
+        if (
+            request.endpoint == "static"
+            and (request.view_args or {}).get("filename") == "css/style.css"
+            and response.status_code in {200, 304}
+        ):
+            response.headers["Cache-Control"] = "public, max-age=3600"
+        return response
 
     @app.before_request
     def load_user_and_check_csrf():
+        if request.endpoint == "static":
+            return
+
         user_id = session.get("user_id")
         g.user = db.get_user_id(user_id) if user_id else None
         if user_id and g.user is None:
@@ -46,7 +63,7 @@ def create_app(test_config=None):
 
             return session["csrf_token"]
 
-        return {"csrf_token": csrf_token}
+        return {"csrf_token": csrf_token, "css_version": css_file.stat().st_mtime_ns}
 
     @app.get("/")
     def index():
@@ -115,7 +132,6 @@ def create_app(test_config=None):
     @app.route("/upload", methods=["GET", "POST"])
     @permissions.login_required
     def upload():
-        categories = db.get_categories()
         errors = {}
         form_data = {"title": "", "description": "", "category_id": ""}
 
@@ -152,7 +168,12 @@ def create_app(test_config=None):
 
                 return redirect(url_for("video", video_id=video_id))
 
-        return render_template("upload.html", categories=categories, errors=errors, form_data=form_data)
+        return render_template(
+            "upload.html",
+            categories=db.get_categories(),
+            errors=errors,
+            form_data=form_data
+        )
 
     @app.get("/my-videos")
     @permissions.login_required
@@ -279,7 +300,7 @@ def create_app(test_config=None):
         click.echo("Администратор создан")
 
     @app.errorhandler(413)
-    def too_large(_error):
+    def too_large(error):
         return "Файл слишком большой (максимум 100 МБ)", 413
 
     return app
